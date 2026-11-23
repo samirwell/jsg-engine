@@ -561,6 +561,7 @@ def main():
     plan.append({'tool': 'update_values', 'range': "'ENGINE LOG'!B1:B4", 'values': [[run.isoformat()], [now_cut.isoformat()], [next_row['M']], [next_row['W']]]})
     plan.append({'tool': 'append_values', 'range': "'ENGINE LOG'!A7", 'values': [[run.isoformat(), now_cut.isoformat(), len(feed), len(hist), len(disc_rows), len(promos), 'see Gmail']]})
     json.dump(plan, open(os.path.join(outdir, 'plan.json'), 'w'), default=str)
+    json.dump({pid: o.get('jsg') for pid, o in res['now'].items()}, open(os.path.join(outdir, 'scores.json'), 'w'))
     os.makedirs(os.path.join(outdir, 'ops'), exist_ok=True)
     for i, op in enumerate(plan, 1):
         json.dump(op, open(os.path.join(outdir, 'ops', f'{i:02d}.json'), 'w'), default=str)

@@ -22,3 +22,10 @@ jobs:
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           REPORT_TO: samir@jerseysportsgroup.com
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scores
+          path: run/out/scores.json
+          if-no-files-found: ignore
+          retention-days: 14
