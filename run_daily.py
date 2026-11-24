@@ -5,7 +5,8 @@ Google auth: keyless Workload Identity Federation (workflow's google-github-acti
 Env (GitHub secrets):
   SMTP_USER                    Gmail address that sends the report (samir@jerseysportsgroup.com)
   SMTP_PASS                    Google app password for SMTP_USER
-  REPORT_TO                    recipient (defaults to SMTP_USER)
+  REPORT_TO                    recipient(s), comma-separated (defaults to SMTP_USER)
+  REPORT_CC                    extra recipients for the daily/weekly reports only
 Optional: SHEET_ID (defaults to the JSG database), DRY_RUN=1 (no Sheet writes, no email).
 """
 import datetime as dt, json, os, re, smtplib, subprocess, sys, traceback
@@ -43,18 +44,20 @@ def iso(v):
     return s
 
 
-def send(subject, html):
+def send(subject, html, extra=False):
     raw_u, raw_p = os.environ.get('SMTP_USER') or '', os.environ.get('SMTP_PASS') or ''
     clean = lambda v: re.sub(r'[^\x21-\x7e]', '', v)  # drop spaces, non-breaking spaces and any non-ASCII
     user, pw = clean(raw_u), clean(raw_p)
     print(f'[smtp] user len {len(raw_u)}->{len(user)} has@={"@" in user}; pass len {len(raw_p)}->{len(pw)}')
-    to = os.environ.get('REPORT_TO') or user
+    to = [x.strip() for x in (os.environ.get('REPORT_TO') or user).split(',') if x.strip()]
+    if extra:  # daily/weekly reports also go to REPORT_CC; status/failure notes go to REPORT_TO only
+        to += [x.strip() for x in os.environ.get('REPORT_CC', '').split(',') if x.strip()]
     if DRY or not (user and pw):
         print(f'[email skipped] {subject}'); return
-    m = MIMEMultipart('alternative'); m['Subject'], m['From'], m['To'] = subject, user, to
+    m = MIMEMultipart('alternative'); m['Subject'], m['From'], m['To'] = subject, user, ', '.join(to)
     m.attach(MIMEText(html, 'html', 'utf-8'))
     with smtplib.SMTP_SSL('smtp.gmail.com', 465) as s:
-        s.login(user, pw); s.sendmail(user, [to], m.as_string())
+        s.login(user, pw); s.sendmail(user, to, m.as_string())
     print(f'[email sent] {subject} -> {to}')
 
 
@@ -107,9 +110,9 @@ def main():
         if iso(b1) != run_date:
             raise RuntimeError(f'spot-check failed: ENGINE LOG B1 is {b1!r}, expected {run_date}')
     # 5. email(s)
-    send(open(os.path.join(out, 'email_subject.txt')).read().strip(), open(os.path.join(out, 'email.html')).read())
+    send(open(os.path.join(out, 'email_subject.txt')).read().strip(), open(os.path.join(out, 'email.html')).read(), extra=True)
     if os.path.exists(os.path.join(out, 'weekly.html')):
-        send(open(os.path.join(out, 'weekly_subject.txt')).read().strip(), open(os.path.join(out, 'weekly.html')).read())
+        send(open(os.path.join(out, 'weekly_subject.txt')).read().strip(), open(os.path.join(out, 'weekly.html')).read(), extra=True)
 
 
 if __name__ == '__main__':
