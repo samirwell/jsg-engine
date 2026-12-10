@@ -72,6 +72,10 @@ def main():
         if fn == 'log.json':
             vals = [[iso(r[0])] if r else [] for r in vals]
         json.dump({'range': rng, 'values': vals}, open(os.path.join(WORK, fn), 'w'))
+    # guard: scheduled runs that GitHub delays past midnight must not run before 6 AM ET,
+    # or late west-coast games from the previous night would be cut off
+    if os.environ.get('GITHUB_EVENT_NAME') == 'schedule' and dt.datetime.now(ZoneInfo('America/New_York')).hour < 6:
+        print('too early (before 6 AM ET) - skipping this schedule slot'); return
     # guard: never apply the same day twice (a manual re-run would duplicate FEED / RANK HISTORY rows)
     today = dt.datetime.now(ZoneInfo('America/New_York')).date().isoformat()
     last = (json.load(open(os.path.join(WORK, 'log.json'))).get('values') or [['']])[0]
